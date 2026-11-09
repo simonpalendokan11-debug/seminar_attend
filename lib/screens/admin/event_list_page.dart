@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/event_service.dart';
 import '../../theme/app_colors.dart';
 import 'edit_event_page.dart';
+import 'qr_session_page.dart';
 
 class EventListPage extends StatelessWidget {
   const EventListPage({super.key});
@@ -219,7 +220,23 @@ class EventListPage extends StatelessWidget {
                         icon: const Icon(Icons.edit),
                         label: const Text('Edit Acara'),
                       ),
+                      const SizedBox(height: 8),
 
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => QrSessionPage(
+                                eventId: documents[index].id,
+                                eventName: nama.toString(),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.qr_code_2),
+                        label: const Text('Kelola Sesi QR'),
+                      ),
                     ],
                   ),
                 ),
