@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/event_service.dart';
 import '../../theme/app_colors.dart';
+import 'attendance_recap_page.dart';
 import 'edit_event_page.dart';
 import 'qr_session_page.dart';
 
@@ -236,6 +237,23 @@ class EventListPage extends StatelessWidget {
                         },
                         icon: const Icon(Icons.qr_code_2),
                         label: const Text('Kelola Sesi QR'),
+                      ),
+                      const SizedBox(height: 8),
+
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AttendanceRecapPage(
+                                eventId: documents[index].id,
+                                eventName: nama.toString(),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.people_alt_outlined),
+                        label: const Text('Rekap Kehadiran'),
                       ),
                     ],
                   ),

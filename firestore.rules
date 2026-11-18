@@ -1,0 +1,212 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Memeriksa apakah pengguna sudah login.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Memeriksa apakah pengguna memiliki peran admin.
+    function isAdmin() {
+      return signedIn()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == 'admin';
+    }
+
+    // Aturan keamanan profil pengguna.
+    match /users/{userId} {
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'userId',
+          'nama',
+          'email',
+          'role',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'nama',
+          'email',
+          'role',
+          'createdAt',
+          'nomorIdentitas'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'peserta'
+        && request.resource.data.createdAt == request.time
+        && (
+          !('nomorIdentitas' in request.resource.data)
+          || request.resource.data.nomorIdentitas is string
+        );
+
+      allow get: if (
+        signedIn() && request.auth.uid == userId
+      ) || isAdmin();
+
+      allow list: if isAdmin();
+
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['nama', 'nomorIdentitas']);
+
+      allow delete: if false;
+    }
+
+    // Memeriksa kelengkapan dan validitas data acara.
+    function validEvent(data, eventId, creatorId) {
+      return data.keys().hasAll([
+        'eventId',
+        'namaAcara',
+        'deskripsi',
+        'lokasi',
+        'tanggal',
+        'waktuMulai',
+        'waktuSelesai',
+        'status',
+        'createdBy'
+      ])
+      && data.keys().hasOnly([
+        'eventId',
+        'namaAcara',
+        'deskripsi',
+        'lokasi',
+        'tanggal',
+        'waktuMulai',
+        'waktuSelesai',
+        'status',
+        'createdBy'
+      ])
+      && data.eventId == eventId
+      && data.namaAcara is string
+      && data.namaAcara.size() > 0
+      && data.deskripsi is string
+      && data.lokasi is string
+      && data.tanggal is timestamp
+      && data.waktuMulai is timestamp
+      && data.waktuSelesai is timestamp
+      && data.waktuSelesai > data.waktuMulai
+      && data.status in [
+        'draf',
+        'terjadwal',
+        'berlangsung',
+        'selesai',
+        'dibatalkan'
+      ]
+      && data.createdBy == creatorId;
+    }
+
+    // Aturan keamanan koleksi acara.
+    match /events/{eventId} {
+
+      allow read: if signedIn();
+
+      allow create: if isAdmin()
+        && validEvent(
+          request.resource.data,
+          eventId,
+          request.auth.uid
+        );
+
+      allow update: if isAdmin()
+        && validEvent(
+          request.resource.data,
+          eventId,
+          resource.data.createdBy
+        )
+        && request.resource.data.eventId == resource.data.eventId;
+
+      allow delete: if false;
+    }
+
+    // Aturan keamanan sesi QR Code.
+    match /qrSessions/{sessionId} {
+
+      allow read: if isAdmin();
+
+      function validQrSession(data) {
+        return data.keys().hasAll([
+          'sessionId',
+          'eventId',
+          'jenis',
+          'token',
+          'tokenSebelumnya',
+          'issuedAt',
+          'expiresAt',
+          'status',
+          'createdBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId',
+          'eventId',
+          'jenis',
+          'token',
+          'tokenSebelumnya',
+          'issuedAt',
+          'expiresAt',
+          'status',
+          'createdBy',
+          'updatedAt'
+        ])
+        && data.sessionId is string
+        && data.sessionId == sessionId
+        && data.eventId is string
+        && data.jenis in ['masuk', 'pulang']
+        && data.sessionId == data.eventId + '_' + data.jenis
+        && data.token is string
+        && data.token.size() == 22
+        && (
+          data.tokenSebelumnya == null
+          || (
+            data.tokenSebelumnya is string
+            && data.tokenSebelumnya.size() == 22
+          )
+        )
+        && data.issuedAt is timestamp
+        && data.expiresAt is timestamp
+        && data.status in ['aktif', 'ditutup']
+        && data.createdBy is string
+        && data.updatedAt is timestamp;
+      }
+
+      allow create: if isAdmin()
+        && validQrSession(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+
+      allow update: if isAdmin()
+        && validQrSession(request.resource.data)
+        && request.resource.data.sessionId == resource.data.sessionId
+        && request.resource.data.eventId == resource.data.eventId
+        && request.resource.data.jenis == resource.data.jenis
+        && request.resource.data.createdBy == resource.data.createdBy;
+
+      allow delete: if false;
+    }
+
+    // Data absensi hanya boleh dikelola oleh backend.
+    // Aplikasi peserta dan admin tidak dapat mengubahnya secara langsung.
+    match /attendance/{attendanceId} {
+      allow read, write: if false;
+    }
+  }
+}
