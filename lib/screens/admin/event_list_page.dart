@@ -7,8 +7,21 @@ import 'attendance_recap_page.dart';
 import 'edit_event_page.dart';
 import 'qr_session_page.dart';
 
-class EventListPage extends StatelessWidget {
+class EventListPage extends StatefulWidget {
   const EventListPage({super.key});
+
+  @override
+  State<EventListPage> createState() => _EventListPageState();
+}
+
+class _EventListPageState extends State<EventListPage> {
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _eventsStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _eventsStream = EventService.instance.watchEvents();
+  }
 
   String _formatTanggal(dynamic value) {
     if (value is! Timestamp) {
@@ -60,7 +73,7 @@ class EventListPage extends StatelessWidget {
         title: const Text('Daftar Acara'),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: EventService.instance.watchEvents(),
+        stream: _eventsStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -184,22 +197,59 @@ class EventListPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
 
+                      // Dropdown Status Interaktif
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(
-                          color: _warnaStatus(status.toString())
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
+                          color: _warnaStatus(status.toString()).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _warnaStatus(status.toString()).withValues(alpha: 0.5)),
                         ),
-                        child: Text(
-                          status.toString().toUpperCase(),
-                          style: TextStyle(
-                            color: _warnaStatus(status.toString()),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: status.toString(),
+                            icon: Icon(Icons.arrow_drop_down, color: _warnaStatus(status.toString())),
+                            isExpanded: true,
+                            dropdownColor: Colors.white,
+                            items: const [
+                              DropdownMenuItem(value: 'draf', child: Text('DRAF', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))),
+                              DropdownMenuItem(value: 'terjadwal', child: Text('TERJADWAL', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange))),
+                              DropdownMenuItem(value: 'berlangsung', child: Text('BERLANGSUNG', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green))),
+                              DropdownMenuItem(value: 'selesai', child: Text('SELESAI', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue))),
+                              DropdownMenuItem(value: 'dibatalkan', child: Text('DIBATALKAN', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red))),
+                            ],
+                            onChanged: (String? newStatus) async {
+                              if (newStatus != null && newStatus != status.toString()) {
+                                // Tampilkan konfirmasi jika ingin mematikan acara
+                                if (newStatus == 'selesai' || newStatus == 'dibatalkan') {
+                                  final confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text('Konfirmasi'),
+                                      content: Text('Apakah Anda yakin ingin mengubah status acara menjadi $newStatus?'),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+                                        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Yakin')),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirm != true) return;
+                                }
+
+                                try {
+                                  await EventService.instance.updateEvent(documents[index].id, {'status': newStatus});
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Status berhasil diubah menjadi $newStatus'), backgroundColor: Colors.green),
+                                  );
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Gagal mengubah status: $e'), backgroundColor: Colors.red),
+                                  );
+                                }
+                              }
+                            },
                           ),
                         ),
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/admin_recap_service.dart';
+import '../../services/manual_checkin_service.dart';
 import '../../theme/app_colors.dart';
 
 class AttendanceRecapPage extends StatefulWidget {
@@ -23,10 +24,20 @@ class _AttendanceRecapPageState extends State<AttendanceRecapPage> {
   String? _errorMessage;
   Map<String, dynamic>? _recapData;
 
+  // Variabel untuk Search dan Filter (S3)
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedFilter = 'Semua';
+
   @override
   void initState() {
     super.initState();
     _fetchRecap();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchRecap() async {
@@ -60,6 +71,118 @@ class _AttendanceRecapPageState extends State<AttendanceRecapPage> {
     } catch (_) {
       return '-';
     }
+  }
+
+  Future<void> _showManualCheckinDialog(Map<String, dynamic> participant) async {
+    final TextEditingController alasanController = TextEditingController();
+    String jenisTerpilih = 'masuk'; // Default
+    bool isSaving = false;
+
+    // Tentukan opsi yang masuk akal berdasarkan status
+    if (participant['waktuMasuk'] != null && participant['waktuPulang'] == null) {
+      jenisTerpilih = 'pulang';
+    } else if (participant['waktuMasuk'] != null && participant['waktuPulang'] != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kehadiran peserta ini sudah lengkap.')),
+      );
+      return;
+    }
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: const Text('Check-in Manual'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Peserta: ${participant['nama']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  const Text('Jenis Absensi:'),
+                  DropdownButton<String>(
+                    value: jenisTerpilih,
+                    isExpanded: true,
+                    items: const [
+                      DropdownMenuItem(value: 'masuk', child: Text('Masuk')),
+                      DropdownMenuItem(value: 'pulang', child: Text('Pulang')),
+                    ],
+                    onChanged: isSaving
+                        ? null
+                        : (val) {
+                            if (val != null) {
+                              setStateDialog(() => jenisTerpilih = val);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: alasanController,
+                    enabled: !isSaving,
+                    decoration: const InputDecoration(
+                      labelText: 'Alasan Manual (Contoh: Kamera rusak)',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(context),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: primaryColor),
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final alasan = alasanController.text.trim();
+                          if (alasan.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Alasan wajib diisi.')),
+                            );
+                            return;
+                          }
+
+                          setStateDialog(() {
+                            isSaving = true;
+                          });
+
+                          final response = await ManualCheckinService.instance.checkInManual(
+                            eventId: widget.eventId,
+                            userId: participant['userId'],
+                            jenis: jenisTerpilih,
+                            alasan: alasan,
+                          );
+
+                          if (!context.mounted) return;
+
+                          Navigator.pop(context); // Tutup dialog
+
+                          final isSuccess = response['success'] == true;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(response['message'] ?? ''),
+                              backgroundColor: isSuccess ? Colors.green.shade700 : Colors.red.shade700,
+                            ),
+                          );
+
+                          if (isSuccess) {
+                            _fetchRecap(); // Muat ulang data
+                          }
+                        },
+                  child: Text(isSaving ? 'Menyimpan...' : 'Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -121,25 +244,103 @@ class _AttendanceRecapPageState extends State<AttendanceRecapPage> {
     }
 
     final stats = Map<String, dynamic>.from(_recapData!['statistics'] ?? {});
-    final participantsList = List<dynamic>.from(_recapData!['participants'] ?? []);
+    final allParticipants = List<dynamic>.from(_recapData!['participants'] ?? []);
+
+    // Proses Filtering dan Searching (S3)
+    final String query = _searchController.text.toLowerCase();
+    
+    final filteredParticipants = allParticipants.where((p) {
+      final participantMap = Map<String, dynamic>.from(p);
+      final nama = (participantMap['nama'] ?? '').toString().toLowerCase();
+      final email = (participantMap['email'] ?? '').toString().toLowerCase();
+      final status = participantMap['status'] ?? 'Belum Hadir';
+      
+      // Filter teks pencarian (nama atau email)
+      final matchesSearch = nama.contains(query) || email.contains(query);
+      
+      // Filter dropdown status
+      bool matchesStatus = true;
+      if (_selectedFilter != 'Semua') {
+        matchesStatus = status == _selectedFilter;
+      }
+      
+      return matchesSearch && matchesStatus;
+    }).toList();
 
     return Column(
       children: [
         _buildHeader(stats),
+        _buildFilterBar(), // Tampilkan bar pencarian & filter
         const Divider(height: 1, thickness: 1),
         Expanded(
-          child: participantsList.isEmpty
-              ? const Center(child: Text('Belum ada peserta terdaftar.'))
+          child: filteredParticipants.isEmpty
+              ? const Center(child: Text('Tidak ada peserta yang cocok.'))
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: participantsList.length,
+                  itemCount: filteredParticipants.length,
                   itemBuilder: (context, index) {
-                    final p = Map<String, dynamic>.from(participantsList[index]);
+                    final p = Map<String, dynamic>.from(filteredParticipants[index]);
                     return _buildParticipantCard(p);
                   },
                 ),
         ),
       ],
+    );
+  }
+
+  // Komponen UI Search & Filter (S3)
+  Widget _buildFilterBar() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: 'Cari nama/email...',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                isDense: true,
+              ),
+              onChanged: (value) {
+                // Memicu rebuild agar filter berjalan langsung saat mengetik
+                setState(() {});
+              },
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: DropdownButtonFormField<String>(
+              initialValue: _selectedFilter,
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                isDense: true,
+              ),
+              isExpanded: true,
+              style: const TextStyle(fontSize: 13, color: Colors.black),
+              items: const [
+                DropdownMenuItem(value: 'Semua', child: Text('Semua')),
+                DropdownMenuItem(value: 'Kehadiran Lengkap', child: Text('Hadir Lengkap')),
+                DropdownMenuItem(value: 'Sudah Masuk, Belum Pulang', child: Text('Masuk Saja')),
+                DropdownMenuItem(value: 'Belum Hadir', child: Text('Belum Hadir')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    _selectedFilter = value;
+                  });
+                }
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -223,14 +424,32 @@ class _AttendanceRecapPageState extends State<AttendanceRecapPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              participant['nama'] ?? 'Tanpa Nama',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              participant['email'] ?? '-',
-              style: const TextStyle(fontSize: 13, color: Colors.black54),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        participant['nama'] ?? 'Tanpa Nama',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        participant['email'] ?? '-',
+                        style: const TextStyle(fontSize: 13, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _showManualCheckinDialog(participant),
+                  icon: const Icon(Icons.how_to_reg, color: primaryColor),
+                  tooltip: 'Check-in Manual',
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Row(

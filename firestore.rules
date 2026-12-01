@@ -99,7 +99,10 @@ service cloud.firestore {
       && data.eventId == eventId
       && data.namaAcara is string
       && data.namaAcara.size() > 0
+      && data.namaAcara.matches('.*[a-zA-Z].*')
       && data.deskripsi is string
+      && data.deskripsi.size() > 0
+      && data.deskripsi.matches('.*[a-zA-Z].*')
       && data.lokasi is string
       && data.tanggal is timestamp
       && data.waktuMulai is timestamp

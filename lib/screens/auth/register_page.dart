@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
 import '../participant/home_page.dart';
@@ -20,6 +21,8 @@ class _RegisterPageState extends State<RegisterPage> {
   TextEditingController();
 
   bool _isLoading = false;
+  bool _isPasswordVisible = false;
+  bool _isConfirmPasswordVisible = false;
 
   @override
   void dispose() {
@@ -31,13 +34,29 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _register() async {
-    final nama = _namaController.text.trim();
+    final rawNama = _namaController.text;
+    final nama = rawNama.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
 
-    if (nama.isEmpty ||
-        email.isEmpty ||
+    if (nama.isEmpty) {
+      _showMessage('Nama lengkap wajib diisi.');
+      return;
+    }
+
+    // Pastikan nama mengandung setidaknya satu huruf alfabet
+    if (!RegExp(r'[a-zA-Z]').hasMatch(nama)) {
+      _showMessage('Nama lengkap wajib diisi.');
+      return;
+    }
+
+    if (!RegExp(r"^[a-zA-Z\s.,\-']+$").hasMatch(nama)) {
+      _showMessage('Nama hanya boleh berisi huruf dan tanda baca.');
+      return;
+    }
+
+    if (email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
       _showMessage('Semua kolom harus diisi.');
@@ -180,6 +199,12 @@ class _RegisterPageState extends State<RegisterPage> {
                   TextField(
                     controller: _namaController,
                     textCapitalization: TextCapitalization.words,
+                    inputFormatters: [
+                      TextInputFormatter.withFunction((oldValue, newValue) {
+                        final regex = RegExp(r"^[a-zA-Z\s.,\-']*$");
+                        return regex.hasMatch(newValue.text) ? newValue : oldValue;
+                      }),
+                    ],
                     decoration: const InputDecoration(
                       labelText: 'Nama lengkap',
                       prefixIcon: Icon(Icons.person_outline),
@@ -205,11 +230,22 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   TextField(
                     controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
+                    obscureText: !_isPasswordVisible,
+                    decoration: InputDecoration(
                       labelText: 'Kata sandi',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                        ),
+                        tooltip: _isPasswordVisible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi',
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordVisible = !_isPasswordVisible;
+                          });
+                        },
+                      ),
+                      border: const OutlineInputBorder(),
                       filled: true,
                       fillColor: Colors.white,
                     ),
@@ -218,11 +254,22 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   TextField(
                     controller: _confirmPasswordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
+                    obscureText: !_isConfirmPasswordVisible,
+                    decoration: InputDecoration(
                       labelText: 'Konfirmasi kata sandi',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                        ),
+                        tooltip: _isConfirmPasswordVisible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi',
+                        onPressed: () {
+                          setState(() {
+                            _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                          });
+                        },
+                      ),
+                      border: const OutlineInputBorder(),
                       filled: true,
                       fillColor: Colors.white,
                     ),

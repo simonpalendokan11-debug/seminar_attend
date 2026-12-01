@@ -481,3 +481,113 @@ exports.getParticipantHistory = onCall(async (request) => {
     history: historyList
   };
 });
+
+// Check-in Manual Khusus Admin
+exports.adminManualCheckIn = onCall(async (request) => {
+  // 1. Memastikan Admin sudah login.
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Silakan login terlebih dahulu."
+    );
+  }
+
+  const adminUid = request.auth.uid;
+
+  // 2. Verifikasi Otoritas Admin
+  const adminRef = db.collection("users").doc(adminUid);
+  const adminSnapshot = await adminRef.get();
+
+  if (!adminSnapshot.exists || adminSnapshot.data().role !== "admin") {
+    throw new HttpsError(
+      "permission-denied",
+      "Akses ditolak. Fitur ini khusus untuk Admin."
+    );
+  }
+
+  const data = request.data || {};
+  const eventId = data.eventId;
+  const targetUserId = data.userId;
+  const jenis = data.jenis;
+  const alasan = data.alasan;
+
+  // 3. Validasi Parameter
+  if (
+    typeof eventId !== "string" || !eventId ||
+    typeof targetUserId !== "string" || !targetUserId ||
+    (jenis !== "masuk" && jenis !== "pulang") ||
+    typeof alasan !== "string" || !alasan.trim()
+  ) {
+    throw new HttpsError(
+      "invalid-argument",
+      "Data tidak lengkap atau format tidak valid. Pastikan alasan disertakan."
+    );
+  }
+
+  const eventRef = db.collection("events").doc(eventId);
+  const targetUserRef = db.collection("users").doc(targetUserId);
+  const attendanceId = `${eventId}_${targetUserId}_${jenis}`;
+  const attendanceRef = db.collection("attendance").doc(attendanceId);
+  const attendanceMasukId = `${eventId}_${targetUserId}_masuk`;
+  const attendanceMasukRef = db.collection("attendance").doc(attendanceMasukId);
+
+  // 4. Proses Transaksi
+  return db.runTransaction(async (transaction) => {
+    // Semua pembacaan harus dilakukan pertama kali
+    const eventSnapshot = await transaction.get(eventRef);
+    const targetUserSnapshot = await transaction.get(targetUserRef);
+    const attendanceSnapshot = await transaction.get(attendanceRef);
+
+    let attendanceMasukSnapshot = null;
+    if (jenis === "pulang") {
+      attendanceMasukSnapshot = await transaction.get(attendanceMasukRef);
+    }
+
+    if (!eventSnapshot.exists) {
+      throw new HttpsError("not-found", "Acara tidak ditemukan.");
+    }
+
+    const eventData = eventSnapshot.data();
+    if (eventData.status !== "berlangsung") {
+      throw new HttpsError("failed-precondition", "Acara tidak sedang berlangsung. Tidak dapat check-in.");
+    }
+
+    if (!targetUserSnapshot.exists || targetUserSnapshot.data().role !== "peserta") {
+      throw new HttpsError("not-found", "Peserta tidak ditemukan atau role tidak valid.");
+    }
+
+    // Validasi Kehadiran
+    if (jenis === "masuk") {
+      if (attendanceSnapshot.exists) {
+        throw new HttpsError("already-exists", "Peserta sudah melakukan absensi masuk.");
+      }
+    } else if (jenis === "pulang") {
+      if (!attendanceMasukSnapshot.exists) {
+        throw new HttpsError("failed-precondition", "Peserta belum absensi masuk, tidak bisa dipulangkan.");
+      }
+      if (attendanceSnapshot.exists) {
+        throw new HttpsError("already-exists", "Peserta sudah melakukan absensi pulang.");
+      }
+    }
+
+    // 5. Menyimpan Data Manual
+    transaction.create(attendanceRef, {
+      attendanceId: attendanceId,
+      eventId: eventId,
+      userId: targetUserId,
+      jenis: jenis,
+      sessionId: "MANUAL",
+      status: "hadir",
+      waktuAbsen: FieldValue.serverTimestamp(),
+      isManual: true,
+      alasanManual: alasan.trim(),
+      diinputOleh: adminUid
+    });
+
+    return {
+      success: true,
+      message: `Absensi manual ${jenis} berhasil dicatat.`,
+      attendanceId: attendanceId
+    };
+  });
+});

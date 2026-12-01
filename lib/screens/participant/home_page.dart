@@ -1,6 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../services/attendance_service.dart';
+import '../../services/event_service.dart';
 import '../../services/participant_history_service.dart';
 import '../../theme/app_colors.dart';
 import 'qr_scan_page.dart';
@@ -14,27 +16,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int selectedIndex = 0;
-
-  final List<Map<String, String>> events = [
-    {
-      'name': 'Seminar Nasional AI',
-      'location': 'Aula Utama',
-      'time': '09.00 - 12.00',
-      'status': 'Berlangsung',
-    },
-    {
-      'name': 'Workshop Flutter',
-      'location': 'Laboratorium Komputer',
-      'time': '13.00 - 16.00',
-      'status': 'Terjadwal',
-    },
-    {
-      'name': 'Webinar Karier',
-      'location': 'Online',
-      'time': '19.00 - 20.30',
-      'status': 'Terjadwal',
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -135,47 +116,95 @@ class _HomePageState extends State<HomePage> {
 
   // Halaman daftar acara
   Widget buildEventsPage() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Halo, Peserta!',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Temukan acara dan catat kehadiran Anda.',
-          style: TextStyle(color: Colors.black54),
-        ),
-        const SizedBox(height: 16),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: EventService.instance.watchEvents(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-        // Tombol Scan QR
-        FilledButton.icon(
-          onPressed: _openQrScanner,
-          icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Scan QR Kehadiran'),
-        ),
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Gagal memuat acara: ${snapshot.error}'),
+          );
+        }
 
-        const SizedBox(height: 24),
-        const Text(
-          'Acara Tersedia',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...events.map((event) => buildEventCard(event)),
-      ],
+        final documents = snapshot.data?.docs ?? [];
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Halo, Peserta!',
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Temukan acara dan catat kehadiran Anda.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 16),
+
+            // Tombol Scan QR
+            FilledButton.icon(
+              onPressed: _openQrScanner,
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Scan QR Kehadiran'),
+            ),
+
+            const SizedBox(height: 24),
+            const Text(
+              'Acara Tersedia',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (documents.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Center(
+                  child: Text(
+                    'Belum ada acara tersedia.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+              )
+            else
+              ...documents.map((doc) => buildEventCard(doc)),
+          ],
+        );
+      },
     );
   }
 
   // Tampilan kartu acara
-  Widget buildEventCard(Map<String, String> event) {
-    final bool ongoing = event['status'] == 'Berlangsung';
+  Widget buildEventCard(QueryDocumentSnapshot<Map<String, dynamic>> document) {
+    final data = document.data();
+    final namaAcara = data['namaAcara'] ?? 'Tanpa Nama';
+    final lokasi = data['lokasi'] ?? '-';
+    final status = data['status'] ?? 'draf';
+    final deskripsi = data['deskripsi'] ?? 'Tidak ada deskripsi.';
+    
+    final bool ongoing = status == 'berlangsung';
+
+    String waktuTampil = '-';
+    String tanggalTampil = '-';
+    
+    if (data['tanggal'] is Timestamp) {
+      final date = (data['tanggal'] as Timestamp).toDate().toLocal();
+      tanggalTampil = DateFormat('dd MMM yyyy').format(date);
+    }
+    
+    if (data['waktuMulai'] is Timestamp && data['waktuSelesai'] is Timestamp) {
+      final start = (data['waktuMulai'] as Timestamp).toDate().toLocal();
+      final end = (data['waktuSelesai'] as Timestamp).toDate().toLocal();
+      waktuTampil = '${DateFormat('HH:mm').format(start)} - ${DateFormat('HH:mm').format(end)}';
+    }
 
     return Card(
       color: Colors.white,
@@ -202,7 +231,7 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    event['name']!,
+                    namaAcara,
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
@@ -220,7 +249,7 @@ class _HomePageState extends State<HomePage> {
                   color: Colors.black54,
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(event['location']!)),
+                Expanded(child: Text(lokasi)),
               ],
             ),
             const SizedBox(height: 8),
@@ -232,7 +261,7 @@ class _HomePageState extends State<HomePage> {
                   color: Colors.black54,
                 ),
                 const SizedBox(width: 8),
-                Text(event['time']!),
+                Text('$tanggalTampil, $waktuTampil'),
               ],
             ),
             const SizedBox(height: 12),
@@ -250,7 +279,7 @@ class _HomePageState extends State<HomePage> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    event['status']!,
+                    status.toString().toUpperCase(),
                     style: TextStyle(
                       color: ongoing
                           ? primaryColor
@@ -266,13 +295,22 @@ class _HomePageState extends State<HomePage> {
                     showDialog(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: Text(event['name']!),
-                        content: Text(
-                          'Lokasi: ${event['location']}\n'
-                              'Waktu: ${event['time']}\n'
-                              'Status: ${event['status']}\n\n'
-                              'Detail acara akan dikembangkan '
-                              'pada tahap berikutnya.',
+                        title: Text(namaAcara),
+                        content: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Tanggal: $tanggalTampil', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text('Waktu: $waktuTampil', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text('Lokasi: $lokasi', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text('Status: ${status.toString().toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 12),
+                              const Text('Deskripsi:', style: TextStyle(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 4),
+                              Text(deskripsi),
+                            ],
+                          ),
                         ),
                         actions: [
                           TextButton(

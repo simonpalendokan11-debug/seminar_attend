@@ -30,14 +30,6 @@ class _EditEventPageState extends State<EditEventPage> {
   String _status = 'terjadwal';
   bool _isSaving = false;
 
-  final List<String> _statusOptions = [
-    'draf',
-    'terjadwal',
-    'berlangsung',
-    'selesai',
-    'dibatalkan',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -72,8 +64,8 @@ class _EditEventPageState extends State<EditEventPage> {
 
     final statusData = widget.data['status'];
 
-    if (_statusOptions.contains(statusData)) {
-      _status = statusData;
+    if (statusData != null) {
+      _status = statusData.toString();
     }
   }
 
@@ -141,6 +133,16 @@ class _EditEventPageState extends State<EditEventPage> {
 
     if (nama.isEmpty || deskripsi.isEmpty || lokasi.isEmpty) {
       _showMessage('Lengkapi semua informasi acara.');
+      return;
+    }
+
+    if (!RegExp(r'[a-zA-Z]').hasMatch(nama)) {
+      _showMessage('Nama acara harus mengandung setidaknya satu huruf (tidak boleh hanya angka/simbol).');
+      return;
+    }
+
+    if (!RegExp(r'[a-zA-Z]').hasMatch(deskripsi)) {
+      _showMessage('Deskripsi acara harus mengandung setidaknya satu huruf.');
       return;
     }
 
@@ -317,31 +319,6 @@ class _EditEventPageState extends State<EditEventPage> {
                 label: Text(
                   'Waktu selesai: ${_formatWaktu(_waktuSelesai)}',
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              DropdownButtonFormField<String>(
-                initialValue: _status,
-                decoration: const InputDecoration(
-                  labelText: 'Status acara',
-                  prefixIcon: Icon(Icons.flag_outlined),
-                  border: OutlineInputBorder(),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                items: _statusOptions.map((status) {
-                  return DropdownMenuItem<String>(
-                    value: status,
-                    child: Text(status.toUpperCase()),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _status = value;
-                    });
-                  }
-                },
               ),
               const SizedBox(height: 28),
 

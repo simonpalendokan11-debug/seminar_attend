@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../services/qr_session_service.dart';
+import 'attendance_recap_page.dart';
 
 class QrSessionPage extends StatefulWidget {
   final String eventId;
@@ -320,6 +321,23 @@ class _QrSessionPageState extends State<QrSessionPage> {
         title: const Text('Kelola Sesi QR'),
         backgroundColor: const Color(0xFF008C8C),
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.people_alt_outlined),
+            tooltip: 'Rekap Kehadiran',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AttendanceRecapPage(
+                    eventId: widget.eventId,
+                    eventName: widget.eventName,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),

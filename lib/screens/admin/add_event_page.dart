@@ -88,6 +88,16 @@ class _AddEventPageState extends State<AddEventPage> {
       return;
     }
 
+    if (!RegExp(r'[a-zA-Z]').hasMatch(nama)) {
+      _showMessage('Nama acara harus mengandung setidaknya satu huruf (tidak boleh hanya angka/simbol).');
+      return;
+    }
+
+    if (!RegExp(r'[a-zA-Z]').hasMatch(deskripsi)) {
+      _showMessage('Deskripsi acara harus mengandung setidaknya satu huruf.');
+      return;
+    }
+
     if (_tanggal == null ||
         _waktuMulai == null ||
         _waktuSelesai == null) {

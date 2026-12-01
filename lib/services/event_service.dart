@@ -7,10 +7,13 @@ class EventService {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _eventsStream =
-      _firestore.collection('events').orderBy('tanggal').snapshots();
-
-  Stream<QuerySnapshot<Map<String, dynamic>>> watchEvents() => _eventsStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchEvents() {
+    return _firestore
+        .collection('events')
+        .orderBy('tanggal', descending: true)
+        .snapshots()
+        .asBroadcastStream();
+  }
 
   Future<void> addEvent(Map<String, dynamic> data) async {
     final eventRef = _firestore.collection('events').doc();
