@@ -34,15 +34,9 @@ class _EditEventPageState extends State<EditEventPage> {
   void initState() {
     super.initState();
 
-    // Mengisi formulir dengan data acara yang sudah tersimpan.
-    _namaController.text =
-        widget.data['namaAcara']?.toString() ?? '';
-
-    _deskripsiController.text =
-        widget.data['deskripsi']?.toString() ?? '';
-
-    _lokasiController.text =
-        widget.data['lokasi']?.toString() ?? '';
+    _namaController.text = widget.data['namaAcara']?.toString() ?? '';
+    _deskripsiController.text = widget.data['deskripsi']?.toString() ?? '';
+    _lokasiController.text = widget.data['lokasi']?.toString() ?? '';
 
     final tanggalData = widget.data['tanggal'];
     final mulaiData = widget.data['waktuMulai'];
@@ -63,7 +57,6 @@ class _EditEventPageState extends State<EditEventPage> {
     }
 
     final statusData = widget.data['status'];
-
     if (statusData != null) {
       _status = statusData.toString();
     }
@@ -101,8 +94,7 @@ class _EditEventPageState extends State<EditEventPage> {
   Future<void> _pilihWaktuMulai() async {
     final selected = await showTimePicker(
       context: context,
-      initialTime:
-      _waktuMulai ?? const TimeOfDay(hour: 9, minute: 0),
+      initialTime: _waktuMulai ?? const TimeOfDay(hour: 9, minute: 0),
     );
 
     if (selected != null) {
@@ -115,8 +107,7 @@ class _EditEventPageState extends State<EditEventPage> {
   Future<void> _pilihWaktuSelesai() async {
     final selected = await showTimePicker(
       context: context,
-      initialTime:
-      _waktuSelesai ?? const TimeOfDay(hour: 12, minute: 0),
+      initialTime: _waktuSelesai ?? const TimeOfDay(hour: 12, minute: 0),
     );
 
     if (selected != null) {
@@ -179,7 +170,6 @@ class _EditEventPageState extends State<EditEventPage> {
     });
 
     try {
-      // Memperbarui dokumen acara yang sudah ada.
       await EventService.instance.updateEvent(widget.eventId, {
         'eventId': widget.eventId,
         'namaAcara': nama,
@@ -204,9 +194,7 @@ class _EditEventPageState extends State<EditEventPage> {
 
       Navigator.pop(context, true);
     } on FirebaseException catch (e) {
-      _showMessage(
-        'Gagal memperbarui acara: ${e.message ?? e.code}',
-      );
+      _showMessage('Gagal memperbarui acara: ${e.message ?? e.code}');
     } catch (e) {
       _showMessage('Terjadi kesalahan saat memperbarui acara.');
     } finally {
@@ -218,128 +206,270 @@ class _EditEventPageState extends State<EditEventPage> {
     }
   }
 
-  String _formatTanggal() {
-    if (_tanggal == null) {
-      return 'Pilih tanggal acara';
-    }
-
-    return '${_tanggal!.day.toString().padLeft(2, '0')}/'
-        '${_tanggal!.month.toString().padLeft(2, '0')}/'
-        '${_tanggal!.year}';
-  }
-
-  String _formatWaktu(TimeOfDay? waktu) {
-    if (waktu == null) return '--:--';
-
-    return '${waktu.hour.toString().padLeft(2, '0')}:'
-        '${waktu.minute.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8F8),
       appBar: AppBar(
+        elevation: 0,
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
-        title: const Text('Edit Acara'),
+        title: const Text(
+          'Edit Informasi Acara',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Ubah Informasi Acara',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: primaryColor,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Card(
+                elevation: 3,
+                shadowColor: Colors.black12,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Header Seksi 1: Informasi Utama
+                      _buildSectionTitle(
+                        icon: Icons.edit_note_outlined,
+                        title: 'Ubah Detail Informasi Acara',
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Input Nama Acara
+                      TextField(
+                        controller: _namaController,
+                        decoration: _buildInputDecoration(
+                          labelText: 'Nama Acara',
+                          hintText: 'Masukkan nama acara...',
+                          prefixIcon: Icons.event,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Input Deskripsi
+                      TextField(
+                        controller: _deskripsiController,
+                        maxLines: 3,
+                        decoration: _buildInputDecoration(
+                          labelText: 'Deskripsi Acara',
+                          hintText: 'Jelaskan topik atau deskripsi acara...',
+                          prefixIcon: Icons.description_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Input Lokasi
+                      TextField(
+                        controller: _lokasiController,
+                        decoration: _buildInputDecoration(
+                          labelText: 'Lokasi Acara',
+                          hintText: 'Masukkan lokasi tempat acara...',
+                          prefixIcon: Icons.location_on_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+
+                      // Header Seksi 2: Waktu & Tanggal
+                      _buildSectionTitle(
+                        icon: Icons.calendar_today_outlined,
+                        title: 'Jadwal & Waktu Pelaksanaan',
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Picker Tile: Tanggal Acara
+                      _buildPickerTile(
+                        label: 'Tanggal Acara',
+                        valueText: _tanggal == null
+                            ? 'Pilih tanggal acara'
+                            : '${_tanggal!.day.toString().padLeft(2, '0')}/${_tanggal!.month.toString().padLeft(2, '0')}/${_tanggal!.year}',
+                        icon: Icons.calendar_month_outlined,
+                        isSelected: _tanggal != null,
+                        onTap: _pilihTanggal,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Picker Tiles: Waktu Mulai & Waktu Selesai (2 Kolom)
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildPickerTile(
+                              label: 'Waktu Mulai',
+                              valueText: _waktuMulai == null
+                                  ? '--:--'
+                                  : _waktuMulai!.format(context),
+                              icon: Icons.access_time,
+                              isSelected: _waktuMulai != null,
+                              onTap: _pilihWaktuMulai,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: _buildPickerTile(
+                              label: 'Waktu Selesai',
+                              valueText: _waktuSelesai == null
+                                  ? '--:--'
+                                  : _waktuSelesai!.format(context),
+                              icon: Icons.access_time_filled_outlined,
+                              isSelected: _waktuSelesai != null,
+                              onTap: _pilihWaktuSelesai,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 36),
+
+                      // Tombol Simpan Perubahan
+                      FilledButton.icon(
+                        onPressed: _isSaving ? null : _simpanPerubahan,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: _isSaving
+                            ? const SizedBox.shrink()
+                            : const Icon(Icons.save_outlined, size: 22),
+                        label: _isSaving
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'SIMPAN PERUBAHAN',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 20),
-
-              TextField(
-                controller: _namaController,
-                decoration: const InputDecoration(
-                  labelText: 'Nama acara',
-                  prefixIcon: Icon(Icons.event),
-                  border: OutlineInputBorder(),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              TextField(
-                controller: _deskripsiController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Deskripsi acara',
-                  prefixIcon: Icon(Icons.description_outlined),
-                  border: OutlineInputBorder(),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              TextField(
-                controller: _lokasiController,
-                decoration: const InputDecoration(
-                  labelText: 'Lokasi acara',
-                  prefixIcon: Icon(Icons.location_on_outlined),
-                  border: OutlineInputBorder(),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              OutlinedButton.icon(
-                onPressed: _pilihTanggal,
-                icon: const Icon(Icons.calendar_month),
-                label: Text(_formatTanggal()),
-              ),
-              const SizedBox(height: 12),
-
-              OutlinedButton.icon(
-                onPressed: _pilihWaktuMulai,
-                icon: const Icon(Icons.access_time),
-                label: Text(
-                  'Waktu mulai: ${_formatWaktu(_waktuMulai)}',
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              OutlinedButton.icon(
-                onPressed: _pilihWaktuSelesai,
-                icon: const Icon(Icons.access_time_filled),
-                label: Text(
-                  'Waktu selesai: ${_formatWaktu(_waktuSelesai)}',
-                ),
-              ),
-              const SizedBox(height: 28),
-
-              FilledButton(
-                onPressed:
-                _isSaving ? null : _simpanPerubahan,
-                style: FilledButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: _isSaving
-                    ? const CircularProgressIndicator(
-                  color: Colors.white,
-                )
-                    : const Text('SIMPAN PERUBAHAN'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
+  Widget _buildSectionTitle({required IconData icon, required String title}) {
+    return Row(
+      children: [
+        Icon(icon, color: primaryColor, size: 22),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: primaryColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _buildInputDecoration({
+    required String labelText,
+    required String hintText,
+    required IconData prefixIcon,
+  }) {
+    return InputDecoration(
+      labelText: labelText,
+      hintText: hintText,
+      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
+      prefixIcon: Icon(prefixIcon, color: primaryColor),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: primaryColor, width: 2),
+      ),
+      filled: true,
+      fillColor: Colors.grey.shade50,
+    );
+  }
+
+  Widget _buildPickerTile({
+    required String label,
+    required String valueText,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: isSelected ? primaryColor.withValues(alpha: 0.06) : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? primaryColor : Colors.grey.shade300,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              color: isSelected ? primaryColor : Colors.grey.shade600,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    valueText,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      color: isSelected ? primaryColor : Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down,
+              color: isSelected ? primaryColor : Colors.grey.shade500,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

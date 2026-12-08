@@ -1,59 +1,24 @@
 
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'firebase_options.dart';
 import 'screens/auth/login_page.dart';
 import 'theme/app_colors.dart';
+import 'widgets/offline_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // Inisialisasi format tanggal Bahasa Indonesia
+  await initializeDateFormatting('id_ID', null);
 
-  // Pilih alamat Firebase Emulator berdasarkan perangkat.
-  // Android Emulator: 10.0.2.2
-  // HP fisik melalui USB Reverse: 127.0.0.1
-  const useUsbReverse = bool.fromEnvironment(
-    'USE_USB_REVERSE',
-    defaultValue: false,
-  );
-
-  final emulatorHost = useUsbReverse
-      ? '127.0.0.1'
-      : '10.0.2.2';
-
-  debugPrint('Firebase Emulator host: $emulatorHost');
-
-  // Firebase Emulator hanya digunakan dalam mode debug.
-  if (!const bool.fromEnvironment('dart.vm.product')) {
-
-    // Authentication Emulator
-    await FirebaseAuth.instance.useAuthEmulator(
-      emulatorHost,
-      9099,
-      automaticHostMapping: false,
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
     );
-
-    // Firestore Emulator
-    FirebaseFirestore.instance.useFirestoreEmulator(
-      emulatorHost,
-      8080,
-      automaticHostMapping: false,
-    );
-
-    // Cloud Functions Emulator
-    FirebaseFunctions.instance.useFunctionsEmulator(
-      emulatorHost,
-      5001,
-      automaticHostMapping: false,
-    );
-
   }
 
   runApp(const SeminarAttendApp());
@@ -73,6 +38,19 @@ class SeminarAttendApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('id', 'ID'),
+        Locale('en', 'US'),
+      ],
+      locale: const Locale('id', 'ID'),
+      builder: (context, child) {
+        return OfflineBanner(child: child!);
+      },
       home: const LoginPage(),
       routes: {
         '/login': (context) => const LoginPage(),

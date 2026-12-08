@@ -1,0 +1,1 @@
+1. Analisis proyek ini dan berikan saran fitur fitur apa lagi yang bisa dikembangkan agar aplikasi ini lebih bagus dan lengkap.

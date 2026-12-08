@@ -1,11 +1,12 @@
-import 'package:cloud_functions/cloud_functions.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class ManualCheckinService {
   ManualCheckinService._();
 
   static final ManualCheckinService instance = ManualCheckinService._();
 
-  final FirebaseFunctions _functions = FirebaseFunctions.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   Future<Map<String, dynamic>> checkInManual({
     required String eventId,
@@ -14,27 +15,52 @@ class ManualCheckinService {
     required String alasan,
   }) async {
     try {
-      final HttpsCallable callable =
-          _functions.httpsCallable('adminManualCheckIn');
+      // Pastikan yang melakukan ini adalah admin (meski rules sudah cover)
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) {
+         return {'success': false, 'message': 'Anda belum login.'};
+      }
 
-      final HttpsCallableResult result = await callable.call({
-        'eventId': eventId,
-        'userId': userId,
-        'jenis': jenis,
-        'alasan': alasan,
-      });
+      final attendanceId = '${eventId}_$userId';
+      final attendanceRef = _firestore.collection('attendance').doc(attendanceId);
+      final attendanceDoc = await attendanceRef.get();
 
-      return {
-        'success': true,
-        'message': result.data['message'] ?? 'Berhasil dicatat.',
-        'data': result.data,
-      };
-    } on FirebaseFunctionsException catch (e) {
-      return {
-        'success': false,
-        'message': e.message ?? 'Terjadi kesalahan dari server.',
-        'code': e.code,
-      };
+      final now = FieldValue.serverTimestamp();
+
+      if (jenis == 'masuk') {
+        if (attendanceDoc.exists && attendanceDoc.data()?['waktuMasuk'] != null) {
+          return {'success': false, 'message': 'Peserta sudah absen masuk sebelumnya.'};
+        }
+        await attendanceRef.set({
+          'attendanceId': attendanceId,
+          'eventId': eventId,
+          'userId': userId,
+          'waktuMasuk': now,
+          'waktuPulang': null,
+          'metode': 'manual',
+          'alasanManualMasuk': alasan,
+          'lastUpdated': now,
+        }, SetOptions(merge: true));
+        return {'success': true, 'message': 'Absen MASUK manual berhasil dicatat.'};
+      } 
+      else if (jenis == 'pulang') {
+        if (!attendanceDoc.exists || attendanceDoc.data()?['waktuMasuk'] == null) {
+          return {'success': false, 'message': 'Peserta belum absen masuk. Tidak bisa absen pulang manual.'};
+        }
+        if (attendanceDoc.data()?['waktuPulang'] != null) {
+          return {'success': false, 'message': 'Peserta sudah absen pulang sebelumnya.'};
+        }
+        await attendanceRef.update({
+          'waktuPulang': now,
+          'metodePulang': 'manual',
+          'alasanManualPulang': alasan,
+          'lastUpdated': now,
+        });
+        return {'success': true, 'message': 'Absen PULANG manual berhasil dicatat.'};
+      }
+
+      return {'success': false, 'message': 'Jenis absensi tidak valid.'};
+
     } catch (e) {
       return {
         'success': false,

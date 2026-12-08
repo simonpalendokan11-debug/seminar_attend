@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -53,10 +50,18 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCMwY-4M-NkRaHBWPY3lb5WcjtMIvmMZS8',
-    appId: '1:883333568007:android:8cb30bde35593f46adbca2',
-    messagingSenderId: '883333568007',
-    projectId: 'seminarattend-8d983',
-    storageBucket: 'seminarattend-8d983.firebasestorage.app',
+    apiKey: 'AIzaSyBpWk3J_byysLxDJvwHyCeWPrp-KCaStQk',
+    appId: '1:86269069206:android:6425d1dfc5762ee9ff7fb7',
+    messagingSenderId: '86269069206',
+    projectId: 'seminarattend-d1702',
+    storageBucket: 'seminarattend-d1702.firebasestorage.app',
+  );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyCRAseDCu9F3nuyvwGBWRkJ9WqZiv9ANoE',
+    appId: '1:86269069206:web:6e7c1ec41e58ef13ff7fb7',
+    messagingSenderId: '86269069206',
+    projectId: 'seminarattend-d1702',
+    authDomain: 'seminarattend-d1702.firebaseapp.com',
+    storageBucket: 'seminarattend-d1702.firebasestorage.app',
   );
 }

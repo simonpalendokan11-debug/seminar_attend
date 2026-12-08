@@ -69,7 +69,7 @@ service cloud.firestore {
           .affectedKeys()
           .hasOnly(['nama', 'nomorIdentitas']);
 
-      allow delete: if false;
+      allow delete: if signedIn();
     }
 
     // Memeriksa kelengkapan dan validitas data acara.
@@ -144,7 +144,7 @@ service cloud.firestore {
     // Aturan keamanan sesi QR Code.
     match /qrSessions/{sessionId} {
 
-      allow read: if isAdmin();
+      allow read: if signedIn();
 
       function validQrSession(data) {
         return data.keys().hasAll([
@@ -206,10 +206,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Data absensi hanya boleh dikelola oleh backend.
-    // Aplikasi peserta dan admin tidak dapat mengubahnya secara langsung.
+    // Aturan keamanan absensi (Diperbarui untuk berjalan tanpa Cloud Functions)
     match /attendance/{attendanceId} {
-      allow read, write: if false;
+      // Peserta & Admin dapat membaca dokumen absensi jika sudah login
+      allow read: if signedIn();
+
+      // Peserta hanya bisa menulis/membuat absen miliknya sendiri.
+      allow create: if (signedIn() && request.resource.data.userId == request.auth.uid) || isAdmin();
+
+      allow update: if (signedIn() && request.resource.data.userId == request.auth.uid) || isAdmin();
+
+      allow delete: if isAdmin();
     }
   }
 }

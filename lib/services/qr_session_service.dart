@@ -97,7 +97,7 @@ class QrSessionService {
       'tokenSebelumnya': null,
       'issuedAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(
-        now.add(const Duration(seconds: 45)),
+        now.add(const Duration(seconds: 25)),
       ),
       'status': 'aktif',
       'createdBy': user.uid,
@@ -141,7 +141,7 @@ class QrSessionService {
       'token': tokenBaru,
       'issuedAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(
-        now.add(const Duration(seconds: 45)),
+        now.add(const Duration(seconds: 25)),
       ),
       'updatedAt': FieldValue.serverTimestamp(),
     });

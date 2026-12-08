@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "883333568007",
-    "project_id": "seminarattend-8d983",
-    "storage_bucket": "seminarattend-8d983.firebasestorage.app"
+    "project_number": "86269069206",
+    "project_id": "seminarattend-d1702",
+    "storage_bucket": "seminarattend-d1702.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:883333568007:android:8cb30bde35593f46adbca2",
+        "mobilesdk_app_id": "1:86269069206:android:6425d1dfc5762ee9ff7fb7",
         "android_client_info": {
           "package_name": "com.example.seminarattenddd"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCMwY-4M-NkRaHBWPY3lb5WcjtMIvmMZS8"
+          "current_key": "AIzaSyBpWk3J_byysLxDJvwHyCeWPrp-KCaStQk"
         }
       ],
       "services": {
